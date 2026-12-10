@@ -68,7 +68,7 @@ export function drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y:
 
 export function renderStandaloneGlassPanel(opts: {
   width: number; height: number; shape: PanelShape; theme: BackgroundTheme;
-  frostOpacity: number; customRadius?: number; includeShadow?: boolean; pixelScale?: number;
+  frostOpacity: number; customRadius?: number; includeShadow?: boolean; alphaBoost?: number; pixelScale?: number;
 }): HTMLCanvasElement {
   const ps = Math.max(0.2, opts.pixelScale ?? 1);
   const w = ps === 1 ? Math.max(16, Math.round(opts.width)) : Math.max(2, opts.width);
@@ -114,7 +114,7 @@ export function renderStandaloneGlassPanel(opts: {
   drawRoundedRectPath(ctx, pad, pad, w, h, r);
   ctx.clip();
 
-  const baseAlpha = opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34;
+  const baseAlpha = Math.min(0.88, (opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34) + (opts.alphaBoost ?? 0));
   const rgb = opts.theme === "white" ? "244,244,243" : opts.theme === "grey1200" ? "246,246,247" : "252,252,250";
   const fg = ctx.createLinearGradient(0, pad, 0, pad + h);
   fg.addColorStop(0, `rgba(${rgb},${Math.min(0.86, baseAlpha * 0.96).toFixed(3)})`);
@@ -197,12 +197,12 @@ export function drawCompositedStageFrame(
   ctx.restore();
 }
 
-export function generateStandaloneGlassSvg(opts: { width: number; height: number; shape: PanelShape; theme: BackgroundTheme; frostOpacity: number; customRadius?: number }): string {
+export function generateStandaloneGlassSvg(opts: { alphaBoost?: number; width: number; height: number; shape: PanelShape; theme: BackgroundTheme; frostOpacity: number; customRadius?: number }): string {
   const w = Math.max(16, Math.round(opts.width)), h = Math.max(16, Math.round(opts.height));
   const r = getCornerRadius(w, h, opts.shape, opts.customRadius ?? 20);
   const s = opts.theme === "grey1200" ? Math.max(0, Math.min(1, opts.frostOpacity)) * 0.5 : Math.max(0, Math.min(1, opts.frostOpacity));
   const sh = getShadowMetrics(w, h, opts.theme), pad = sh.pad;
-  const baseA = opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34;
+  const baseA = Math.min(0.88, (opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34) + (opts.alphaBoost ?? 0));
   const fc = opts.theme === "white" ? "#F4F4F3" : opts.theme === "grey1200" ? "#F6F6F7" : "#FCFCFA";
   const gs = Math.max(10, Math.min(32, Math.min(w, h) * 0.34));
   const gm = opts.theme === "grey1200" ? "0.10" : opts.theme === "white" ? "0.42" : "0.28";
@@ -243,11 +243,11 @@ export function computeCalibratedBlurPx(theme: BackgroundTheme, blurPct: number,
   const sg = Math.min(3, Math.floor(p / 25)), f = (p - sg * 25) / 25;
   return (st[sg] + (st[sg + 1] - st[sg]) * f) * (Math.hypot(Math.max(64, stageW), Math.max(64, stageH)) / Math.hypot(720, 405));
 }
-export function renderRefractedGlassPatch(bgSource: CanvasImageSource, stageWidth: number, stageHeight: number, panelX: number, panelY: number, config: { width: number; height: number; shape: PanelShape; theme: BackgroundTheme; frostOpacity: number; blurPct?: number; unitScale?: number; customRadius?: number }): HTMLCanvasElement {
+export function renderRefractedGlassPatch(bgSource: CanvasImageSource, stageWidth: number, stageHeight: number, panelX: number, panelY: number, config: { alphaBoost?: number; width: number; height: number; shape: PanelShape; theme: BackgroundTheme; frostOpacity: number; blurPct?: number; unitScale?: number; customRadius?: number }): HTMLCanvasElement {
   const w = Math.max(16, Math.round(config.width)), h = Math.max(16, Math.round(config.height)), maxR = Math.min(w, h) / 2;
   const eff = computeStageCornerRadius(stageWidth, stageHeight, 1), baseR = config.customRadius !== undefined ? config.customRadius * eff : 20 * eff;
   const r = config.shape === "circle" || config.shape === "cta-pill" ? maxR : Math.min(baseR, maxR);
-  const standalone = renderStandaloneGlassPanel({ width: w / eff, height: h / eff, shape: config.shape, theme: config.theme, frostOpacity: config.frostOpacity, customRadius: r / eff, includeShadow: true, pixelScale: eff });
+  const standalone = renderStandaloneGlassPanel({ width: w / eff, height: h / eff, shape: config.shape, theme: config.theme, frostOpacity: config.frostOpacity, customRadius: r / eff, includeShadow: true, alphaBoost: config.alphaBoost, pixelScale: eff });
   const cw = standalone.width, ch = standalone.height, outPad = Math.round((cw - w) / 2);
   const blurPx = computeCalibratedBlurPx(config.theme, config.blurPct ?? 50, stageWidth, stageHeight);
   const pad = Math.max(36, Math.ceil(blurPx * 2.4) + 16), sw = w + pad * 2, sh = h + pad * 2, sx = Math.floor(panelX - pad), sy = Math.floor(panelY - pad);
