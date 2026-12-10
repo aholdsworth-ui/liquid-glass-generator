@@ -1,5 +1,5 @@
 import { saveRecentUpload } from "./historyStore";
-import { PanelShape, BackgroundTheme, renderRefractedGlassPatch, computeCalibratedBlurPx, generateStandaloneGlassSvg } from "./liquidGlassEngine";
+import { PanelShape, BackgroundTheme, renderRefractedGlassPatch, computeCalibratedBlurPx, computeStageCornerRadius, generateStandaloneGlassSvg } from "./liquidGlassEngine";
 
 export interface GifFrameItem { canvas: HTMLCanvasElement; delay: number; }
 export interface LoadedMedia {
@@ -175,11 +175,11 @@ export function exportMultiPanelSvg(frameW: number, frameH: number, drawable: Ca
   const bgUrl = bgBuf.toDataURL("image/png"); let defs = "", blurs = "", overlays = "";
   panels.forEach((p, i) => {
     const pw = Math.max(24, parseInt(p.widthInput || "0", 10) || 0), ph = p.shape === "circle" ? pw : Math.max(24, parseInt(p.heightInput || "0", 10) || 0);
-    const maxR = Math.min(pw, ph) / 2, r = p.shape === "circle" || p.shape === "cta-pill" ? maxR : Math.min(20, maxR), px = Math.round(p.x), py = Math.round(p.y);
+    const maxR = Math.min(pw, ph) / 2, r = p.shape === "circle" || p.shape === "cta-pill" ? maxR : Math.min(computeStageCornerRadius(frameW, frameH, 20), maxR), px = Math.round(p.x), py = Math.round(p.y);
     const bPx = computeCalibratedBlurPx(p.theme, primaryBlurPct, frameW, frameH);
     defs += `<clipPath id="pc-${i}"><rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="${r}" ry="${r}"/></clipPath>` + (bPx > 0.01 ? `<filter id="sb-${i}" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="${bPx.toFixed(2)}"/></filter>` : "");
     blurs += `<g clip-path="url(#pc-${i})"><image href="${bgUrl}" x="0" y="0" width="${frameW}" height="${frameH}"${bPx > 0.01 ? ` filter="url(#sb-${i})"` : ""}/></g>`;
-    overlays += generateStandaloneGlassSvg({ width: pw, height: ph, shape: p.shape, theme: p.theme, frostOpacity: 0.35 }).replace(/<\?xml.*?\?>\s*/g, "").replace(/id="([a-z]+)"/g, `id="$1_${i}"`).replace(/url\(#([a-z]+)\)/g, `url(#$1_${i})`).replace(/<svg[^>]*>/, `<g transform="translate(${px},${py})">`).replace(/<\/svg>\s*$/, "</g>");
+    overlays += generateStandaloneGlassSvg({ width: pw, height: ph, shape: p.shape, theme: p.theme, frostOpacity: 0.35, customRadius: r }).replace(/<\?xml.*?\?>\s*/g, "").replace(/id="([a-z]+)"/g, `id="$1_${i}"`).replace(/url\(#([a-z]+)\)/g, `url(#$1_${i})`).replace(/<svg[^>]*>/, `<g transform="translate(${px},${py})">`).replace(/<\/svg>\s*$/, "</g>");
   });
   return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${frameW} ${frameH}" fill="none"><defs>${defs}</defs><image href="${bgUrl}" x="0" y="0" width="${frameW}" height="${frameH}"/>${blurs}${overlays}</svg>`;
 }
