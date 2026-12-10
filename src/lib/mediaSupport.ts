@@ -1,5 +1,5 @@
 import { saveRecentUpload } from "./historyStore";
-import { PanelShape, BackgroundTheme, renderRefractedGlassPatch, generateStandaloneGlassSvg } from "./liquidGlassEngine";
+import { PanelShape, BackgroundTheme, renderRefractedGlassPatch, computeCalibratedBlurPx, generateStandaloneGlassSvg } from "./liquidGlassEngine";
 
 export interface GifFrameItem { canvas: HTMLCanvasElement; delay: number; }
 export interface LoadedMedia {
@@ -144,7 +144,7 @@ export function drawMediaWithRotation(
 }
 export function renderFrameWithPanels(
   outCtx: CanvasRenderingContext2D, frameW: number, frameH: number, drawable: CanvasImageSource,
-  mediaX: number, mediaY: number, scaledW: number, scaledH: number, panels: PanelInstance[], primaryOpacity: number
+  mediaX: number, mediaY: number, scaledW: number, scaledH: number, panels: PanelInstance[], primaryOpacity: number, unitScale = 1
 ) {
   const bgBuf = document.createElement("canvas");
   bgBuf.width = frameW; bgBuf.height = frameH;
@@ -161,36 +161,27 @@ export function renderFrameWithPanels(
     const ph = p.shape === "circle" ? pw : Math.max(24, parseInt(p.heightInput || "0", 10) || 0);
     if (pw < 24 || ph < 24) continue;
     const patch = renderRefractedGlassPatch(bgBuf, frameW, frameH, p.x, p.y, {
-      width: pw, height: ph, shape: p.shape, theme: p.theme, frostOpacity: primaryOpacity,
+      width: pw, height: ph, shape: p.shape, theme: p.theme, frostOpacity: 0.35, blurPct: primaryOpacity, unitScale,
     });
     outCtx.drawImage(patch, Math.round(p.x - (patch.width - pw) / 2), Math.round(p.y - (patch.height - ph) / 2));
   }
 }
 
-export function exportMultiPanelSvg(
-  frameW: number, frameH: number, drawable: CanvasImageSource,
-  mediaX: number, mediaY: number, scaledW: number, scaledH: number, panels: PanelInstance[], primaryOpacity: number
-): string {
-  const bgBuf = document.createElement("canvas");
-  bgBuf.width = frameW; bgBuf.height = frameH;
-  const bCtx = bgBuf.getContext("2d")!;
-  bCtx.fillStyle = "#FFFFFF"; bCtx.fillRect(0, 0, frameW, frameH);
-  drawMediaWithRotation(bCtx, drawable, mediaX, mediaY, scaledW, scaledH);
-  const bgUrl = bgBuf.toDataURL("image/png");
-  const blurPx = (8 + primaryOpacity * 10).toFixed(1);
-  let clips = "", blurs = "", overlays = "";
+export function exportMultiPanelSvg(frameW: number, frameH: number, drawable: CanvasImageSource, mediaX: number, mediaY: number, scaledW: number, scaledH: number, panels: PanelInstance[], primaryBlurPct: number): string {
+  const es = Math.min(2, 8192 / Math.max(1, frameW, frameH)), outW = Math.max(2, Math.round(frameW * es)), outH = Math.max(2, Math.round(frameH * es)), sx = outW / frameW, sy = outH / frameH;
+  const bgBuf = document.createElement("canvas"); bgBuf.width = outW; bgBuf.height = outH;
+  const bCtx = bgBuf.getContext("2d")!; bCtx.imageSmoothingEnabled = true; bCtx.imageSmoothingQuality = "high"; bCtx.fillStyle = "#FFFFFF"; bCtx.fillRect(0, 0, outW, outH);
+  drawMediaWithRotation(bCtx, drawable, mediaX * sx, mediaY * sy, scaledW * sx, scaledH * sy);
+  const bgUrl = bgBuf.toDataURL("image/png"); let defs = "", blurs = "", overlays = "";
   panels.forEach((p, i) => {
-    const pw = Math.max(24, parseInt(p.widthInput || "0", 10) || 0);
-    const ph = p.shape === "circle" ? pw : Math.max(24, parseInt(p.heightInput || "0", 10) || 0);
-    const maxR = Math.min(pw, ph) / 2;
-    const r = p.shape === "circle" || p.shape === "cta-pill" ? maxR : Math.min(20, maxR);
-    const px = Math.round(p.x), py = Math.round(p.y);
-    clips += `<clipPath id="pc-${i}"><rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="${r}" ry="${r}"/></clipPath>`;
-    blurs += `<g clip-path="url(#pc-${i})"><image href="${bgUrl}" x="0" y="0" width="${frameW}" height="${frameH}" filter="url(#sb)"/></g>`;
-    overlays += generateStandaloneGlassSvg({ width: pw, height: ph, shape: p.shape, theme: p.theme, frostOpacity: primaryOpacity })
-      .replace(/<\?xml.*?\?>\s*/g, "").replace(/<svg[^>]*>/, `<g transform="translate(${px},${py})">`).replace(/<\/svg>\s*$/, "</g>");
+    const pw = Math.max(24, parseInt(p.widthInput || "0", 10) || 0), ph = p.shape === "circle" ? pw : Math.max(24, parseInt(p.heightInput || "0", 10) || 0);
+    const maxR = Math.min(pw, ph) / 2, r = p.shape === "circle" || p.shape === "cta-pill" ? maxR : Math.min(20, maxR), px = Math.round(p.x), py = Math.round(p.y);
+    const bPx = computeCalibratedBlurPx(p.theme, primaryBlurPct, frameW, frameH);
+    defs += `<clipPath id="pc-${i}"><rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="${r}" ry="${r}"/></clipPath>` + (bPx > 0.01 ? `<filter id="sb-${i}" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="${bPx.toFixed(2)}"/></filter>` : "");
+    blurs += `<g clip-path="url(#pc-${i})"><image href="${bgUrl}" x="0" y="0" width="${frameW}" height="${frameH}"${bPx > 0.01 ? ` filter="url(#sb-${i})"` : ""}/></g>`;
+    overlays += generateStandaloneGlassSvg({ width: pw, height: ph, shape: p.shape, theme: p.theme, frostOpacity: 0.35 }).replace(/<\?xml.*?\?>\s*/g, "").replace(/id="([a-z]+)"/g, `id="$1_${i}"`).replace(/url\(#([a-z]+)\)/g, `url(#$1_${i})`).replace(/<svg[^>]*>/, `<g transform="translate(${px},${py})">`).replace(/<\/svg>\s*$/, "</g>");
   });
-  return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="${frameW}" height="${frameH}" viewBox="0 0 ${frameW} ${frameH}" fill="none"><defs><filter id="sb" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${blurPx}"/></filter>${clips}</defs><image href="${bgUrl}" x="0" y="0" width="${frameW}" height="${frameH}"/>${blurs}${overlays}</svg>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${frameW} ${frameH}" fill="none"><defs>${defs}</defs><image href="${bgUrl}" x="0" y="0" width="${frameW}" height="${frameH}"/>${blurs}${overlays}</svg>`;
 }
 
 export async function exportCompositedMp4(
@@ -222,7 +213,7 @@ export async function exportCompositedMp4(
     const tick = () => {
       const elapsed = performance.now() - startMs;
       onProgress(Math.min(99, Math.round((elapsed / totalMs) * 100)));
-      renderFrameWithPanels(rCtx, evenW, evenH, getMediaFrameAt(media, elapsed), mediaX * sx, mediaY * sy, scaledW * sx, scaledH * sy, sp, primaryOpacity);
+      renderFrameWithPanels(rCtx, evenW, evenH, getMediaFrameAt(media, elapsed), mediaX * sx, mediaY * sy, scaledW * sx, scaledH * sy, sp, primaryOpacity, sx);
       if (elapsed >= totalMs) { onProgress(100); recorder.stop(); } else requestAnimationFrame(tick);
     };
     tick();
@@ -242,11 +233,13 @@ export async function renderExactCompositedFrame(
     ...(pn.height !== undefined ? { height: pn.height * sy } : {}),
     ...(pn.w !== undefined ? { w: pn.w * sx } : {}),
     ...(pn.h !== undefined ? { h: pn.h * sy } : {}),
+    ...(pn.widthInput !== undefined ? { widthInput: String(Math.max(12, Math.round((parseInt(pn.widthInput || "0", 10) || 0) * sx))) } : {}),
+    ...(pn.heightInput !== undefined ? { heightInput: String(Math.max(12, Math.round((parseInt(pn.heightInput || "0", 10) || 0) * sy))) } : {}),
   }));
   const src = (getMediaFrameAt as any)(media, tSec * 1000);
   (renderFrameWithPanels as any)(
     ctx, outW, outH, src, mediaX * sx, mediaY * sy,
-    scaledW * sx, scaledH * sy, sp, primaryOpacity
+    scaledW * sx, scaledH * sy, sp, primaryOpacity, sx
   );
 }
 

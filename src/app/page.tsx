@@ -53,7 +53,7 @@ export default function Page() {
   const [slideShape, setSlideShape] = useState<PanelShape>("text-panel");
   const [slideW, setSlideW] = useState("420");
   const [slideH, setSlideH] = useState("180");
-  const [slideOpacity, setSlideOpacity] = useState(50);
+  const [slideOpacity, setSlideOpacity] = useState(35);
   const [slidePos, setSlidePos] = useState({ x: 330, y: 450 });
   const slideBgImgRef = useRef<HTMLImageElement | HTMLCanvasElement | null>(null);
   const slideCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -94,7 +94,7 @@ export default function Page() {
       const sx = sc.getContext("2d")!; sx.drawImage(getMediaFrameAt(m, 0), 0, 0, 24, 24);
       const d = sx.getImageData(0, 0, 24, 24).data; let lum = 0, wh = 0;
       for (let i = 0; i < d.length; i += 4) { lum += 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2]; if (d[i] > 240 && d[i+1] > 240 && d[i+2] > 240) wh++; }
-      if (wh > 288) { setTheme("white"); setSlideOpacity(80); } else if (lum / 576 < 45) { setTheme("grey1200"); setSlideOpacity(40); } else { setTheme("imagery"); setSlideOpacity(35); }
+      if (wh > 288) { setTheme("white"); setSlideOpacity(35); } else if (lum / 576 < 45) { setTheme("grey1200"); setSlideOpacity(35); } else { setTheme("imagery"); setSlideOpacity(35); }
       setHoldingMedia(m); setSlideFormat("16:9-slides"); setShowHoldingModal(false); setScreen("slides-workspace");
     } catch (err: any) { setHoldingErr(err?.message || "Could not load file."); } finally { setHoldingLoading(false); }
   };
@@ -173,7 +173,7 @@ export default function Page() {
         ctx.clearRect(0, 0, width, height); ctx.drawImage(bg, 0, 0, width, height);
         const pw = Math.max(24, parseInt(slideW || "0", 10) || 0), ph = slideShape === "circle" ? pw : Math.max(24, parseInt(slideH || "0", 10) || 0);
         if (pw >= 24 && ph >= 24) {
-          const patch = renderRefractedGlassPatch(bg, width, height, slidePos.x, slidePos.y, { width: pw, height: ph, shape: slideShape, theme, frostOpacity: slideOpacity / 100 });
+          const patch = renderRefractedGlassPatch(bg, width, height, slidePos.x, slidePos.y, { width: pw, height: ph, shape: slideShape, theme, frostOpacity: 0.35, blurPct: 0 });
           ctx.drawImage(patch, Math.round(slidePos.x - (patch.width - pw) / 2), Math.round(slidePos.y - (patch.height - ph) / 2));
     if (Number(visualGuide) > 0) { const __cw = c.clientWidth || 460, __ch = c.clientHeight || Math.round(__cw * height / width); ctx.save(); ctx.scale(width / __cw, height / __ch); drawVisualGuideGrid(ctx, 0, 0, 1, __cw, __ch, visualGuide); ctx.restore(); }
               drawPanelHandlesOnCtx(ctx, slidePos.x, slidePos.y, pw, ph, Math.max(width, height) / 430, dragRef.current.kind === "slide-resize", slideShape === "circle" ? `${pw} px \u2300` : `${pw} \u00D7 ${ph} px`);
@@ -220,7 +220,7 @@ export default function Page() {
           widthInput: String(Math.max(24, Math.round((parseInt(p.widthInput || "0", 10) || 0) * vs))),
           heightInput: String(Math.max(24, Math.round((parseInt(p.heightInput || "0", 10) || 0) * vs))),
         }));
-        renderFrameWithPanels(fBuf.getContext("2d")!, pW, pH, drawable, mx * vs, my * vs, scaledW * vs, scaledH * vs, pPanels, bgOpacity / 100);
+        renderFrameWithPanels(fBuf.getContext("2d")!, pW, pH, drawable, mx * vs, my * vs, scaledW * vs, scaledH * vs, pPanels, bgOpacity, vs);
         ctx.drawImage(fBuf, ox, oy);
 
         ctx.strokeStyle = "#121317"; ctx.lineWidth = 1.75; ctx.strokeRect(ox, oy, fw * vs, fh * vs);
@@ -456,29 +456,28 @@ const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale
   const exportBgPng = () => {
     if (!media) return;
     const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale, sh = media.height * mediaScale;
-    const out = document.createElement("canvas"); out.width = fw; out.height = fh;
-    renderFrameWithPanels(out.getContext("2d")!, fw, fh, getMediaFrameAt(media, 0), fw / 2 + mediaPan.x - sw / 2, fh / 2 + mediaPan.y - sh / 2, sw, sh, panels, bgOpacity / 100);
-    out.toBlob((b) => b && downloadBlob(b, `glass-background-${fw}x${fh}.png`), "image/png");
+    const es = Math.min(2, 8192 / Math.max(1, fw, fh)), outW = Math.max(2, Math.round(fw * es)), outH = Math.max(2, Math.round(fh * es)), sx = outW / fw, sy = outH / fh;
+    const ep = panels.map((pn) => ({ ...pn, x: pn.x * sx, y: pn.y * sy, widthInput: String(Math.max(12, Math.round((parseInt(pn.widthInput || "0", 10) || 0) * sx))), heightInput: String(Math.max(12, Math.round((parseInt(pn.heightInput || "0", 10) || 0) * sy))) }));
+    const out = document.createElement("canvas"); out.width = outW; out.height = outH;
+    renderFrameWithPanels(out.getContext("2d")!, outW, outH, getMediaFrameAt(media, 0), (fw / 2 + mediaPan.x - sw / 2) * sx, (fh / 2 + mediaPan.y - sh / 2) * sy, sw * sx, sh * sy, ep, bgOpacity, sx);
+    out.toBlob((b) => b && downloadBlob(b, `glass-background-${outW}x${outH}.png`), "image/png");
   };
-
   const exportBgSvg = () => {
     if (!media) return;
-    const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale, sh = media.height * mediaScale;
-    const svg = exportMultiPanelSvg(fw, fh, getMediaFrameAt(media, 0), fw / 2 + mediaPan.x - sw / 2, fh / 2 + mediaPan.y - sh / 2, sw, sh, panels, bgOpacity / 100);
-    downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), `glass-background-${fw}x${fh}.svg`);
+    const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale, sh = media.height * mediaScale, es = Math.min(2, 8192 / Math.max(1, fw, fh));
+    const svg = exportMultiPanelSvg(fw, fh, getMediaFrameAt(media, 0), fw / 2 + mediaPan.x - sw / 2, fh / 2 + mediaPan.y - sh / 2, sw, sh, panels, bgOpacity);
+    downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), `glass-background-${Math.round(fw * es)}x${Math.round(fh * es)}.svg`);
   };
-
   const runMotionExport = async (fmt: "mp4" | "gif") => {
     if (!media || exportingMotion !== null) return;
-    const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale, sh = media.height * mediaScale;
-    const mx = fw / 2 + mediaPan.x - sw / 2, my = fh / 2 + mediaPan.y - sh / 2;
+    const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale, sh = media.height * mediaScale, mx = fw / 2 + mediaPan.x - sw / 2, my = fh / 2 + mediaPan.y - sh / 2;
     setExportingMotion({ fmt, pct: 0 });
     try {
       if (fmt === "mp4") {
-        const blob = await exportCompositedMp4(media, fw, fh, mx, my, sw, sh, panels, bgOpacity / 100, (pct: number) => setExportingMotion({ fmt: "mp4", pct }));
+        const blob = await exportCompositedMp4(media, fw, fh, mx, my, sw, sh, panels, bgOpacity, (pct: number) => setExportingMotion({ fmt: "mp4", pct }));
         downloadBlob(blob, `glass-motion-${Math.round(fw / 2) * 2}x${Math.round(fh / 2) * 2}.mp4`);
       } else {
-        const blob = await exportCompositedGif(media, fw, fh, mx, my, sw, sh, panels, bgOpacity / 100, (pct: number) => setExportingMotion({ fmt: "gif", pct }));
+        const blob = await exportCompositedGif(media, fw, fh, mx, my, sw, sh, panels, bgOpacity, (pct: number) => setExportingMotion({ fmt: "gif", pct }));
         downloadBlob(blob, `glass-motion-${fw}x${fh}.gif`);
       }
     } catch { showToast(`Could not encode .${fmt} in this browser`); }
@@ -617,14 +616,14 @@ const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale
               {BUTTON_ZONES.slidesCreateCover.map((z, zi) => (
                 <button key={zi} type="button" onClick={() => {
                   if (zi === 0) { setHoldingMedia(null); setTheme("imagery"); setSlideOpacity(35); setScreen("slides-fullbleed"); }
-                  else if (zi === 1) { setHoldingMedia(null); setTheme("grey1200"); setSlideOpacity(40); setSlideFormat("16:9-slides"); setScreen("slides-workspace"); }
-                  else if (zi === 2) { setHoldingMedia(null); setTheme("white"); setSlideOpacity(80); setSlideFormat("16:9-slides"); setScreen("slides-workspace"); }
+                  else if (zi === 1) { setHoldingMedia(null); setTheme("grey1200"); setSlideOpacity(35); setSlideFormat("16:9-slides"); setScreen("slides-workspace"); }
+                  else if (zi === 2) { setHoldingMedia(null); setTheme("white"); setSlideOpacity(35); setSlideFormat("16:9-slides"); setScreen("slides-workspace"); }
                   else { setHoldingErr(""); setShowHoldingModal(true); }
                 }} style={{ left: `${z.left}%`, top: `${z.top}%`, width: `${z.width}%`, height: `${z.height}%` }} className="absolute z-10 rounded-full hover:bg-black/[0.04] transition cursor-pointer" />
               ))}
             </div>
           )}
-          {screen === "slides-fullbleed" && <><img src={PAGE_ASSETS.slidesFullBleedCover} alt="Examples" className="w-full h-full object-cover select-none" />{renderZones(BUTTON_ZONES.fullBleedPhotos, [0,1,2,3].map((i) => () => { setImageryIdx(i); setTheme("imagery"); setSlideOpacity(50); setScreen("slides-workspace"); }))}</>}
+          {screen === "slides-fullbleed" && <><img src={PAGE_ASSETS.slidesFullBleedCover} alt="Examples" className="w-full h-full object-cover select-none" />{renderZones(BUTTON_ZONES.fullBleedPhotos, [0,1,2,3].map((i) => () => { setImageryIdx(i); setTheme("imagery"); setSlideOpacity(35); setScreen("slides-workspace"); }))}</>}
           {screen === "bg-upload-cover" && <><img src={PAGE_ASSETS.bgUploadCover} alt="Upload" className="w-full h-full object-cover select-none" />{renderZones(BUTTON_ZONES.bgUploadCover, [() => fileInputRef.current?.click(), () => openMomentumDriveBrowser()])}</>}
 
           {screen === "slides-workspace" && (
@@ -658,10 +657,9 @@ const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale
                 </div>
                 <div className="flex flex-col gap-1 max-w-[260px] py-0.5"><label className="text-[11px] font-semibold text-[#121317] leading-tight">Visual guide</label><div className="flex items-center gap-2"><span onClick={() => setVisualGuide(0)} className={`text-[10px] whitespace-nowrap select-none cursor-pointer ${visualGuide === 0 ? "font-semibold text-[#121317]" : "text-neutral-500"}`}>Grid off</span><input type="range" min={0} max={100} step={1} value={visualGuide} onChange={(e) => setVisualGuide(Number(e.target.value))} aria-label="Visual guide" className="w-full accent-[#121317] cursor-pointer h-1.5 bg-neutral-300 rounded-lg" /><span onClick={() => setVisualGuide(100)} className={`text-[10px] whitespace-nowrap select-none cursor-pointer ${visualGuide === 100 ? "font-semibold text-[#121317]" : "text-neutral-500"}`}>Max</span></div></div>
                 <div className="flex flex-col gap-0.5"><label className="text-[10px] font-semibold">Size</label><div className="flex items-center gap-2 text-[11px]"><input type="number" min={24} max={4000} value={slideW} onChange={(e) => setSlideW(e.target.value)} className="w-[72px] h-7 px-2 bg-white border border-neutral-800 rounded-md" /><span>{slideShape === "circle" ? "px diameter" : "px wide x"}</span>{slideShape !== "circle" && <><input type="number" min={24} max={4000} value={slideH} onChange={(e) => setSlideH(e.target.value)} className="w-[72px] h-7 px-2 bg-white border border-neutral-800 rounded-md" /><span>px high</span></>}</div></div>
-                <div className="flex flex-col gap-0.5 max-w-[260px]"><div className="flex justify-between text-[10px]"><span className="font-semibold">Opacity</span><span className="text-neutral-500">{slideOpacity}%</span></div><input type="range" min={0} max={100} value={slideOpacity} onChange={(e) => setSlideOpacity(Number(e.target.value))} className="w-full accent-neutral-900 h-1.5 bg-neutral-300 rounded-lg cursor-pointer" /></div>
                 <div className="pt-1 flex items-center gap-2">
-                  <button onClick={() => { const pw = Math.max(24, parseInt(slideW || "0", 10) || 0), ph = slideShape === "circle" ? pw : Math.max(24, parseInt(slideH || "0", 10) || 0); renderStandaloneGlassPanel({ width: pw, height: ph, shape: slideShape, theme, frostOpacity: slideOpacity / 100 }).toBlob((b) => b && downloadBlob(b, `glass-${slideShape}-${theme}-${pw}x${ph}.png`), "image/png"); }} className="px-4 py-1 rounded-full border-[1.5px] border-neutral-900 bg-white hover:bg-neutral-900 hover:text-white text-[11px] font-semibold transition cursor-pointer">Export .png</button>
-                  <button onClick={() => { const pw = Math.max(24, parseInt(slideW || "0", 10) || 0), ph = slideShape === "circle" ? pw : Math.max(24, parseInt(slideH || "0", 10) || 0); downloadBlob(new Blob([generateStandaloneGlassSvg({ width: pw, height: ph, shape: slideShape, theme, frostOpacity: slideOpacity / 100 })], { type: "image/svg+xml;charset=utf-8" }), `glass-${slideShape}-${theme}-${pw}x${ph}.svg`); }} className="px-4 py-1 rounded-full border-[1.5px] border-neutral-900 bg-white hover:bg-neutral-900 hover:text-white text-[11px] font-semibold transition cursor-pointer">Export .svg</button>
+                  <button onClick={() => { const pw = Math.max(24, parseInt(slideW || "0", 10) || 0), ph = slideShape === "circle" ? pw : Math.max(24, parseInt(slideH || "0", 10) || 0); renderStandaloneGlassPanel({ width: pw, height: ph, shape: slideShape, theme, frostOpacity: 0.35 }).toBlob((b) => b && downloadBlob(b, `glass-${slideShape}-${theme}-${pw}x${ph}.png`), "image/png"); }} className="px-4 py-1 rounded-full border-[1.5px] border-neutral-900 bg-white hover:bg-neutral-900 hover:text-white text-[11px] font-semibold transition cursor-pointer">Export .png</button>
+                  <button onClick={() => { const pw = Math.max(24, parseInt(slideW || "0", 10) || 0), ph = slideShape === "circle" ? pw : Math.max(24, parseInt(slideH || "0", 10) || 0); downloadBlob(new Blob([generateStandaloneGlassSvg({ width: pw, height: ph, shape: slideShape, theme, frostOpacity: 0.35 })], { type: "image/svg+xml;charset=utf-8" }), `glass-${slideShape}-${theme}-${pw}x${ph}.svg`); }} className="px-4 py-1 rounded-full border-[1.5px] border-neutral-900 bg-white hover:bg-neutral-900 hover:text-white text-[11px] font-semibold transition cursor-pointer">Export .svg</button>
                 </div>
               </div>
             </div>
@@ -687,7 +685,7 @@ const fw = frameDims.width, fh = frameDims.height, sw = media.width * mediaScale
                       <div className="flex flex-col gap-0.5"><label className="text-[10px] font-semibold">Rim calibration</label><select value={p.theme} onChange={(e) => { const th = e.target.value as BackgroundTheme; setPanels((prev) => prev.map((it, i) => (i === idx ? { ...it, theme: th } : it))); }} className="h-7 px-2 text-[11px] bg-white border border-neutral-800 rounded-md"><option value="imagery">Full bleed image</option><option value="grey1200">Grey 1200</option><option value="white">White</option></select></div>
                     </div>
                     <div className="flex flex-col gap-0.5"><label className="text-[10px] font-semibold">Size</label><div className="flex items-center gap-2 text-[11px]"><input type="number" min={24} max={4000} value={p.widthInput} onChange={(e) => { const v = e.target.value; setPanels((prev) => prev.map((it, i) => (i === idx ? { ...it, widthInput: v, ...(it.shape === "circle" ? { heightInput: v } : {}) } : it))); }} className="w-[70px] h-7 px-2 bg-white border border-neutral-800 rounded-md" /><span>{p.shape === "circle" ? "px diameter" : "px wide x"}</span>{p.shape !== "circle" && <><input type="number" min={24} max={4000} value={p.heightInput} onChange={(e) => { const v = e.target.value; setPanels((prev) => prev.map((it, i) => (i === idx ? { ...it, heightInput: v } : it))); }} className="w-[70px] h-7 px-2 bg-white border border-neutral-800 rounded-md" /><span>px high</span></>}</div></div>
-                    {idx === 0 && <div className="flex flex-col gap-0.5 max-w-[250px]"><div className="flex justify-between text-[10px]"><span className="font-semibold">Opacity</span><span className="text-neutral-500">{bgOpacity}%</span></div><input type="range" min={0} max={100} value={bgOpacity} onChange={(e) => setBgOpacity(Number(e.target.value))} className="w-full accent-neutral-900 h-1.5 bg-neutral-300 rounded-lg cursor-pointer" /></div>}
+                    {idx === 0 && <div className="flex flex-col gap-0.5 max-w-[250px]"><div className="flex justify-between text-[10px]"><span className="font-semibold">Blur amount</span><span className="text-neutral-500">{bgOpacity}%</span></div><input type="range" min={0} max={100} value={bgOpacity} onChange={(e) => setBgOpacity(Number(e.target.value))} className="w-full accent-neutral-900 h-1.5 bg-neutral-300 rounded-lg cursor-pointer" /></div>}
                     {idx < 5 && <div className="pt-0.5"><label className="inline-flex items-center gap-2 text-[10px] font-semibold cursor-pointer select-none"><span>Add another panel?</span><input type="checkbox" checked={panels.length > idx + 1} onChange={(e) => { if (e.target.checked) setPanels((prev) => [...prev, { id: `p-${Date.now()}`, shape: "text-panel", theme: prev[0].theme, widthInput: "420", heightInput: "160", x: Math.round(frameDims.width * 0.25 + (idx + 1) * 30), y: Math.round(frameDims.height * 0.28 + (idx + 1) * 30) }]); else setPanels((prev) => prev.slice(0, idx + 1)); }} className="w-3.5 h-3.5 rounded-full accent-neutral-900 cursor-pointer" /></label></div>}
                   </div>
                 ))}

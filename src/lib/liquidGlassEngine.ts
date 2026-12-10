@@ -66,24 +66,26 @@ export function drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y:
 
 export function renderStandaloneGlassPanel(opts: {
   width: number; height: number; shape: PanelShape; theme: BackgroundTheme;
-  frostOpacity: number; customRadius?: number; includeShadow?: boolean;
+  frostOpacity: number; customRadius?: number; includeShadow?: boolean; pixelScale?: number;
 }): HTMLCanvasElement {
-  const w = Math.max(16, Math.round(opts.width));
-  const h = Math.max(16, Math.round(opts.height));
+  const ps = Math.max(0.2, opts.pixelScale ?? 1);
+  const w = ps === 1 ? Math.max(16, Math.round(opts.width)) : Math.max(16, opts.width);
+  const h = ps === 1 ? Math.max(16, Math.round(opts.height)) : Math.max(16, opts.height);
   const r = getCornerRadius(w, h, opts.shape, opts.customRadius ?? 20);
   const sRaw = Math.max(0, Math.min(1, opts.frostOpacity));
   const s = opts.theme === "grey1200" ? sRaw * 0.5 : sRaw;
   const sh = getShadowMetrics(w, h, opts.theme);
   const pad = opts.includeShadow === false ? 2 : sh.pad;
 
+  const oW = Math.max(16, Math.round(w * ps)), oH = Math.max(16, Math.round(h * ps)), oP = Math.max(2, Math.round(pad * ps));
   const canvas = document.createElement("canvas");
-  canvas.width = w + pad * 2;
-  canvas.height = h + pad * 2;
+  canvas.width = oW + oP * 2; canvas.height = oH + oP * 2;
   const ctx = canvas.getContext("2d")!;
+  if (ps !== 1) { ctx.translate(oP - pad * ps, oP - pad * ps); ctx.scale(ps, ps); }
 
   if (opts.includeShadow !== false) {
     ctx.save();
-    ctx.filter = `blur(${sh.sigma.toFixed(2)}px)`;
+    ctx.filter = `blur(${(sh.sigma * ps).toFixed(2)}px)`;
     ctx.fillStyle = `rgba(0,0,0,${sh.alpha})`;
     drawRoundedRectPath(ctx, pad, pad + sh.offsetY, w, h, r);
     ctx.fill();
@@ -126,7 +128,7 @@ export function renderStandaloneGlassPanel(opts: {
   gg.addColorStop(0.45, `rgba(255,255,255,${gMid})`);
   gg.addColorStop(1, `rgba(255,255,255,${gPeak})`);
   ctx.save();
-  ctx.filter = `blur(${(glowStroke * 0.42).toFixed(1)}px)`;
+  ctx.filter = `blur(${(glowStroke * 0.42 * ps).toFixed(1)}px)`;
   drawRoundedRectPath(ctx, pad, pad, w, h, r);
   ctx.strokeStyle = gg;
   ctx.lineWidth = glowStroke;
@@ -232,75 +234,31 @@ export function generateCompositedMultiGlassSvg(
 }
 
 
-export function renderRefractedGlassPatch(
-  bgSource: CanvasImageSource,
-  stageWidth: number,
-  stageHeight: number,
-  panelX: number,
-  panelY: number,
-  config: {
-    width: number;
-    height: number;
-    shape: PanelShape;
-    theme: BackgroundTheme;
-    frostOpacity: number;
-    customRadius?: number;
-  }
-): HTMLCanvasElement {
-  const w = Math.max(16, Math.round(config.width));
-  const h = Math.max(16, Math.round(config.height));
-  const maxR = Math.min(w, h) / 2;
-  const r = config.shape === "circle" || config.shape === "cta-pill" ? maxR : Math.min(config.customRadius ?? 20, maxR);
-
-  const standalone = renderStandaloneGlassPanel({
-    width: w,
-    height: h,
-    shape: config.shape,
-    theme: config.theme,
-    frostOpacity: config.frostOpacity,
-    customRadius: config.customRadius ?? 20,
-    includeShadow: true,
-  });
-
-  const cw = standalone.width;
-  const ch = standalone.height;
-  const outPad = (cw - w) / 2;
-
-  const pad = 36;
-  const sw = w + pad * 2;
-  const sh = h + pad * 2;
-  const sx = Math.floor(panelX - pad);
-  const sy = Math.floor(panelY - pad);
-
-  const sharpBuf = document.createElement("canvas");
-  sharpBuf.width = sw;
-  sharpBuf.height = sh;
-  const sCtx = sharpBuf.getContext("2d")!;
-  sCtx.fillStyle = config.theme === "grey1200" ? "#121317" : "#FFFFFF";
-  sCtx.fillRect(0, 0, sw, sh);
+export function computeCalibratedBlurPx(theme: BackgroundTheme, blurPct: number, stageW: number, stageH: number): number {
+  const p = Math.max(0, Math.min(100, Number(blurPct) || 0));
+  if (p <= 0) return 0;
+  const st = theme === "white" || theme === "grey1200" ? [0, 1.6, 4.8, 8.5, 17.0] : [0, 1.4, 3.6, 6.0, 8.5];
+  const sg = Math.min(3, Math.floor(p / 25)), f = (p - sg * 25) / 25;
+  return (st[sg] + (st[sg + 1] - st[sg]) * f) * (Math.max(64, Math.min(stageW, stageH)) / 405);
+}
+export function renderRefractedGlassPatch(bgSource: CanvasImageSource, stageWidth: number, stageHeight: number, panelX: number, panelY: number, config: { width: number; height: number; shape: PanelShape; theme: BackgroundTheme; frostOpacity: number; blurPct?: number; unitScale?: number; customRadius?: number }): HTMLCanvasElement {
+  const us = Math.max(0.2, config.unitScale ?? 1), w = Math.max(16, Math.round(config.width)), h = Math.max(16, Math.round(config.height));
+  const maxR = Math.min(w, h) / 2, r = config.shape === "circle" || config.shape === "cta-pill" ? maxR : Math.min((config.customRadius ?? 20) * us, maxR);
+  const standalone = renderStandaloneGlassPanel({ width: w / us, height: h / us, shape: config.shape, theme: config.theme, frostOpacity: config.frostOpacity, customRadius: config.customRadius ?? 20, includeShadow: true, pixelScale: us });
+  const cw = standalone.width, ch = standalone.height, outPad = Math.round((cw - w) / 2);
+  const blurPx = computeCalibratedBlurPx(config.theme, config.blurPct ?? 50, stageWidth, stageHeight);
+  const pad = Math.max(36, Math.ceil(blurPx * 2.4) + 16), sw = w + pad * 2, sh = h + pad * 2, sx = Math.floor(panelX - pad), sy = Math.floor(panelY - pad);
+  const sharpBuf = document.createElement("canvas"); sharpBuf.width = sw; sharpBuf.height = sh;
+  const sCtx = sharpBuf.getContext("2d")!; sCtx.fillStyle = config.theme === "grey1200" ? "#121317" : "#FFFFFF"; sCtx.fillRect(0, 0, sw, sh);
   sCtx.drawImage(bgSource, -sx, -sy, stageWidth, stageHeight);
-
-  const blurBuf = document.createElement("canvas");
-  blurBuf.width = sw;
-  blurBuf.height = sh;
-  const bCtx = blurBuf.getContext("2d")!;
-  const blurPx = 8 + config.frostOpacity * 10;
-  bCtx.filter = `blur(${blurPx.toFixed(1)}px) saturate(103%)`;
-  bCtx.drawImage(sharpBuf, 0, 0);
-  bCtx.filter = "none";
-
-  const out = document.createElement("canvas");
-  out.width = cw;
-  out.height = ch;
-  const oCtx = out.getContext("2d")!;
-
-  oCtx.save();
-  oCtx.beginPath();
-  oCtx.roundRect(outPad, outPad, w, h, r);
-  oCtx.clip();
-  oCtx.drawImage(blurBuf, outPad - pad, outPad - pad);
-  oCtx.restore();
-
-  oCtx.drawImage(standalone, 0, 0);
-  return out;
+  const x0 = Math.max(0, Math.min(sw - 1, -sx)), y0 = Math.max(0, Math.min(sh - 1, -sy)), x1 = Math.max(0, Math.min(sw, stageWidth - sx)), y1 = Math.max(0, Math.min(sh, stageHeight - sy));
+  if (x0 > 0 && y1 > y0) sCtx.drawImage(sharpBuf, x0, y0, 1, y1 - y0, 0, y0, x0, y1 - y0);
+  if (x1 < sw && y1 > y0) sCtx.drawImage(sharpBuf, x1 - 1, y0, 1, y1 - y0, x1, y0, sw - x1, y1 - y0);
+  if (y0 > 0) sCtx.drawImage(sharpBuf, 0, y0, sw, 1, 0, 0, sw, y0);
+  if (y1 < sh) sCtx.drawImage(sharpBuf, 0, y1 - 1, sw, 1, 0, y1, sw, sh - y1);
+  const blurBuf = document.createElement("canvas"); blurBuf.width = sw; blurBuf.height = sh;
+  const bCtx = blurBuf.getContext("2d")!; bCtx.filter = blurPx > 0.01 ? `blur(${blurPx.toFixed(2)}px) saturate(103%)` : "none"; bCtx.drawImage(sharpBuf, 0, 0); bCtx.filter = "none";
+  const out = document.createElement("canvas"); out.width = cw; out.height = ch; const oCtx = out.getContext("2d")!;
+  oCtx.save(); oCtx.beginPath(); oCtx.roundRect(outPad, outPad, w, h, r); oCtx.clip(); oCtx.drawImage(blurBuf, outPad - pad, outPad - pad); oCtx.restore();
+  oCtx.drawImage(standalone, 0, 0); return out;
 }
