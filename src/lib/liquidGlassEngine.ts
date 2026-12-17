@@ -114,7 +114,7 @@ export function renderStandaloneGlassPanel(opts: {
   drawRoundedRectPath(ctx, pad, pad, w, h, r);
   ctx.clip();
 
-  const baseAlpha = Math.min(0.88, (opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34) + (opts.alphaBoost ?? 0));
+  const baseAlpha = Math.min(0.88, (opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34) + (opts.theme === "grey1200" ? 0 : (opts.alphaBoost ?? 0)));
   const rgb = opts.theme === "white" ? "244,244,243" : opts.theme === "grey1200" ? "246,246,247" : "252,252,250";
   const fg = ctx.createLinearGradient(0, pad, 0, pad + h);
   fg.addColorStop(0, `rgba(${rgb},${Math.min(0.86, baseAlpha * 0.96).toFixed(3)})`);
@@ -202,7 +202,7 @@ export function generateStandaloneGlassSvg(opts: { alphaBoost?: number; width: n
   const r = getCornerRadius(w, h, opts.shape, opts.customRadius ?? 20);
   const s = opts.theme === "grey1200" ? Math.max(0, Math.min(1, opts.frostOpacity)) * 0.5 : Math.max(0, Math.min(1, opts.frostOpacity));
   const sh = getShadowMetrics(w, h, opts.theme), pad = sh.pad;
-  const baseA = Math.min(0.88, (opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34) + (opts.alphaBoost ?? 0));
+  const baseA = Math.min(0.88, (opts.theme === "grey1200" ? 0.05 + s * 0.34 : opts.theme === "white" ? Math.min(0.85, 0.07 + s * 0.50) : 0.05 + s * 0.34) + (opts.theme === "grey1200" ? 0 : (opts.alphaBoost ?? 0)));
   const fc = opts.theme === "white" ? "#F4F4F3" : opts.theme === "grey1200" ? "#F6F6F7" : "#FCFCFA";
   const gs = Math.max(10, Math.min(32, Math.min(w, h) * 0.34));
   const gm = opts.theme === "grey1200" ? "0.10" : opts.theme === "white" ? "0.42" : "0.28";
