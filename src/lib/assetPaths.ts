@@ -1,24 +1,24 @@
 export interface ZoneRect { left: number; top: number; width: number; height: number; }
 export const GFS_MOMENTUM_DRIVE_URL = "https://drive.google.com/corp/drive/folders/1M1OORV7B5g5e-TGADNOJTaPDynvCoWAK";
 export const PAGE_ASSETS = {
-  "home": "/assets/glass-panel-app_16_9-cover.png?v=1795706100",
-  "slidesPreCover": "/assets/glass-panel-app_16_9-export-just-a-panel-pre-cover.png?v=1795706100",
-  "slidesCreateCover": "/assets/glass-panel-app_16_9-export-just-a-panel-cover.png?v=1795706100",
-  "slidesFullBleedCover": "/assets/glass-panel-app_16_9-full-bleed-image-cover.png?v=1795706100",
-  "slidesInternal": "/assets/glass-panel-app_16_9-export-just-a-panel-internal-page.png?v=1795706100",
-  "stickerCover": "/assets/glass-panel-app_16_9-sticker-sheet-cover.png?v=1795706100",
+  "home": "/assets/glass-panel-app_16_9-cover.png?v=20261218",
+  "slidesPreCover": "/assets/glass-panel-app_16_9-export-just-a-panel-pre-cover.png?v=20261218",
+  "slidesCreateCover": "/assets/glass-panel-app_16_9-export-just-a-panel-cover.png?v=20261218",
+  "slidesFullBleedCover": "/assets/glass-panel-app_16_9-full-bleed-image-cover.png?v=20261218",
+  "slidesInternal": "/assets/glass-panel-app_16_9-export-just-a-panel-internal-page.png?v=20261218",
+  "stickerCover": "/assets/glass-panel-app_16_9-sticker-sheet-cover.png?v=20261218",
   "stickerImagery": "/assets/sticker-sheet-imagery-v6.png",
-  "stickerGrey1200": "/assets/sticker-sheet-grey1200-v6.png",
-  "stickerWhite": "/assets/sticker-sheet-white-v6.png",
+  "stickerGrey1200": "/assets/sticker-sheet-grey1200-v6.png?v=20261218",
+  "stickerWhite": "/assets/sticker-sheet-white-v6.png?v=20261218",
   "bgUploadCover": "/assets/bg-upload-cover-v5.png",
-  "bgInternal": "/assets/bg-internal-page-v5.png"
+  "bgInternal": "/assets/bg-internal-page-v5.png?v=20261218"
 } as const;
 export const BG_ASSETS = { imageryExamples: [
-  "/assets/3._background_imagery_3a._1_1_glass_panel_app_1_1_image_option_1.png?v=1795706100",
-  "/assets/glass-panel-app-16-9-image-option-4.png?v=1795706100",
-  "/assets/glass-panel-app-16-9-image-option-3.png?v=1795706100",
-  "/assets/glass-panel-app-1-1-image-option-2.png?v=1795706100"
-], grey1200: "/assets/glass-panel-app_9_16-grey-1200.png?v=1795706100", white: "/assets/glass-panel-app_9_16-white.png?v=1795706100" } as const;
+  "/assets/3._background_imagery_3a._1_1_glass_panel_app_1_1_image_option_1.png?v=20261218",
+  "/assets/glass-panel-app-16-9-image-option-4.png?v=20261218",
+  "/assets/glass-panel-app-16-9-image-option-3.png?v=20261218",
+  "/assets/glass-panel-app-1-1-image-option-2.png?v=20261218"
+], grey1200: "/assets/glass-panel-app_9_16-grey-1200.png?v=20261218", white: "/assets/glass-panel-app_9_16-white.png?v=20261218" } as const;
 export const BUTTON_ZONES: Record<string, ZoneRect[]> = {
   "home": [
     {
