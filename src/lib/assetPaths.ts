@@ -55,24 +55,8 @@ export const BUTTON_ZONES: Record<string, ZoneRect[]> = {
     { "left": 37.5, "top": 81.3, "width": 24.7, "height": 13.9 }
   ],
   "stickerCover": [
-    {
-      "left": 24,
-      "top": 72.0,
-      "width": 20.0,
-      "height": 11.0
-    },
-    {
-      "left": 48,
-      "top": 72.0,
-      "width": 20.0,
-      "height": 11.0
-    },
-    {
-      "left": 72,
-      "top": 72.0,
-      "width": 20.0,
-      "height": 11.0
-    }
+    { "left": 23.0, "top": 65.0, "width": 25.5, "height": 14.0 },
+    { "left": 51.5, "top": 65.0, "width": 25.5, "height": 14.0 }
   ],
   "bgUploadCover": [
     {
