@@ -143,7 +143,7 @@ export default function Page() {
   useEffect(() => {
     if (screen !== "slides-workspace") return;
     const { width, height } = FORMAT_PRESETS[slideFormat];
-    const url = theme === "imagery" ? (BG_ASSETS.imageryExamples[imageryIdx] || BG_ASSETS.imageryExamples[0]) : theme === "grey1200" ? BG_ASSETS.grey1200 : BG_ASSETS.white;
+    const url = BG_ASSETS.imageryExamples[imageryIdx] || BG_ASSETS.imageryExamples[0];
     const pw = Math.max(60, parseInt(slideW || "420", 10) || 420), ph = slideShape === "circle" ? pw : Math.max(60, parseInt(slideH || "180", 10) || 180);
     setSlidePos({ x: Math.round((width - pw) / 2), y: Math.round((height - ph) / 2) });
     if (holdingMedia) { const c = document.createElement("canvas"); c.width = width; c.height = height; const hs = Math.max(width / holdingMedia.width, height / holdingMedia.height); c.getContext("2d")!.drawImage(getMediaFrameAt(holdingMedia, 0), (width - holdingMedia.width * hs) / 2, (height - holdingMedia.height * hs) / 2, holdingMedia.width * hs, holdingMedia.height * hs); slideBgImgRef.current = c; return; }
